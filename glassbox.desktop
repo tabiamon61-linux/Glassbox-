@@ -1,0 +1,9 @@
+#!/usr/bin/env xdg-open
+[Desktop Entry]
+Type=Application
+Name=Glassbox
+Comment=Run Windows games and apps in a sandbox
+Exec=glassbox
+Icon=glassbox
+Terminal=false
+Categories=Game;
