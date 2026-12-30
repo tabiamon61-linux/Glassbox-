@@ -1,3 +1,4 @@
+use crate::i18n::{t, tf};
 use serde::{Deserialize, Serialize};
 use std::{fs, io::{self, Write}, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
 
@@ -29,7 +30,7 @@ pub struct Bottle {
 }
 
 pub fn root() -> io::Result<PathBuf> {
-    let base = dirs::data_dir().ok_or_else(|| io::Error::other("brak katalogu danych"))?;
+    let base = dirs::data_dir().ok_or_else(|| io::Error::other(t("brak katalogu danych", "no data directory")))?;
     let root = base.join("moj-launcher/bottles");
     fs::create_dir_all(&root)?;
     Ok(root)
@@ -61,7 +62,7 @@ impl Bottle {
 pub fn create(mut config: Config, cover: Option<&Path>) -> io::Result<Bottle> {
     config.name = config.name.trim().to_string();
     if config.name.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, "Nazwa butelki nie może być pusta"));
+        return Err(io::Error::new(io::ErrorKind::InvalidInput, t("Nazwa butelki nie może być pusta", "The bottle name cannot be empty")));
     }
     let slug: String = config.name.to_lowercase().chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
@@ -100,7 +101,7 @@ fn report(error: &io::Error) {
     let file = fs::OpenOptions::new().create(true).append(true)
         .open(base.join("moj-launcher/errors.log"));
     if let Err(e) = file.and_then(|mut f| writeln!(f, "{error}")) {
-        eprintln!("[moj-launcher] nie można zapisać errors.log: {e}");
+        eprintln!("{}", tf!("[glassbox] nie można zapisać errors.log: {e}", "[glassbox] cannot write errors.log: {e}"));
     }
 }
 
@@ -116,7 +117,7 @@ pub fn list() -> io::Result<Vec<Bottle>> {
 
 pub fn delete(bottle: &Bottle) -> io::Result<()> {
     if bottle.dir.parent() != Some(root()?.as_path()) {
-        return Err(io::Error::other("katalog spoza folderu butelek"));
+        return Err(io::Error::other(t("katalog spoza folderu butelek", "folder is outside the bottles directory")));
     }
     fs::remove_dir_all(&bottle.dir)
 }

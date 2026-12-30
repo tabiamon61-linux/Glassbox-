@@ -53,7 +53,7 @@ fn squawk() {
                 return;
             }
         }
-        eprintln!("[glassbox] brak pw-play/paplay/aplay, Tux milczy");
+        eprintln!("{}", crate::i18n::t("[glassbox] brak pw-play/paplay/aplay, Tux milczy", "[glassbox] no pw-play/paplay/aplay, Tux stays silent"));
     });
 }
 

@@ -1,4 +1,5 @@
 mod bottle;
+mod i18n;
 mod icons;
 mod theme;
 mod tux;
@@ -7,6 +8,7 @@ mod runner;
 mod runners;
 
 use bottle::{Bottle, Category, Config};
+use i18n::{t, tf};
 use eframe::egui::{self, vec2, Color32, RichText};
 use std::{collections::{HashMap, HashSet}, path::PathBuf, sync::mpsc, thread, time::{Duration, Instant}};
 
@@ -17,6 +19,7 @@ fn main() -> eframe::Result {
     let icon = image::load_from_memory(include_bytes!("../assets/icon.png"))
         .expect("wbudowana ikona").to_rgba8();
     let (width, height) = icon.dimensions();
+    i18n::load();
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size([1000.0, 720.0])
@@ -146,7 +149,7 @@ impl App {
             let status = child.wait();
             let mut problem = match status {
                 Ok(s) if s.success() => None,
-                other => Some(format!("Proces zakończył się błędem ({other:?}), zobacz launcher.log")),
+                other => Some(tf!("Proces zakończył się błędem ({other:?}), zobacz launcher.log", "The process failed ({other:?}), see launcher.log")),
             };
             // Ponowny odczyt, żeby nie nadpisać zmian w config.json.
             let mut note = None;
@@ -154,7 +157,7 @@ impl App {
                 fresh.config.playtime_seconds += start.elapsed().as_secs();
                 // current_dir wynika z exe_path, więc wystarczy podmienić ścieżkę.
                 if let Some(game) = installer::find_game(&b.pfx(), &before) {
-                    note = Some(format!("Po instalacji ustawiono: {}", game.display()));
+                    note = Some(tf!("Po instalacji ustawiono: {}", "After installation set to: {}", game.display()));
                     if let Some(name) = icons::clean_name(&game) {
                         fresh.config.name = name;
                     }
@@ -163,7 +166,7 @@ impl App {
                 fresh.save()
             });
             if let Err(e) = saved {
-                problem = Some(format!("Nie zapisano czasu gry: {e}"));
+                problem = Some(tf!("Nie zapisano czasu gry: {e}", "Could not save playtime: {e}"));
             }
             if let Some(note) = note {
                 problem = Some(match problem {
@@ -215,8 +218,8 @@ impl App {
                     }
                 }
                 let mut x = rect.left() + 6.0;
-                for (show, text, color) in [(b.config.sandbox, "Piaskownica", theme::GREEN),
-                                            (b.config.disable_network, "Bez sieci", theme::ORANGE)] {
+                for (show, text, color) in [(b.config.sandbox, t("Piaskownica", "Sandbox"), theme::GREEN),
+                                            (b.config.disable_network, t("Bez sieci", "No network"), theme::ORANGE)] {
                     if show {
                         let pos = egui::pos2(x, rect.top() + 6.0);
                         x += 4.0 + theme::badge(ui.painter(), pos, egui::Align2::LEFT_TOP, text, color);
@@ -228,15 +231,15 @@ impl App {
                 ui.add_space(4.0);
                 ui.add(egui::Label::new(RichText::new(&b.config.name).strong().size(15.0)).truncate());
                 ui.horizontal(|ui| {
-                    let label = if running { "Działa…" } else { "Uruchom" };
+                    let label = if running { t("Działa…", "Running…") } else { t("Uruchom", "Run") };
                     if theme::button(ui, !running, label, theme::BLUE, theme::BLUE_HOVER) {
                         action = Some(Action::Run(b.clone()));
                     }
                     let hover = Color32::from_rgb(0x45, 0x45, 0x45);
-                    if theme::button(ui, !running, "Edytuj", theme::BUTTON, hover) {
+                    if theme::button(ui, !running, t("Edytuj", "Edit"), theme::BUTTON, hover) {
                         action = Some(Action::Edit(b.clone()));
                     }
-                    if theme::button(ui, !running, "Usuń", theme::BUTTON, theme::RED) {
+                    if theme::button(ui, !running, t("Usuń", "Delete"), theme::BUTTON, theme::RED) {
                         action = Some(Action::AskDelete(b.clone()));
                     }
                 });
@@ -252,25 +255,25 @@ impl App {
         let Some(mut form) = self.form.take() else { return };
         let (mut create, mut cancel, mut start) = (false, false, false);
         let (mut wanted, mut refresh) = (None, false);
-        egui::Window::new("Nowa butelka").collapsible(false).resizable(false)
+        egui::Window::new(t("Nowa butelka", "New bottle")).id("New bottle".into()).collapsible(false).resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.set_width(440.0);
                 let max = ui.ctx().screen_rect().height() - 100.0;
                 egui::ScrollArea::vertical().max_height(max).show(ui, |ui| {
                 let c = &mut form.config;
-                ui.label("Nazwa");
+                ui.label(t("Nazwa", "Name"));
                 ui.text_edit_singleline(&mut c.name);
                 ui.horizontal(|ui| {
-                    ui.radio_value(&mut c.category, Category::Game, "Gra");
-                    ui.radio_value(&mut c.category, Category::App, "Program");
+                    ui.radio_value(&mut c.category, Category::Game, t("Gra", "Game"));
+                    ui.radio_value(&mut c.category, Category::App, t("Program", "App"));
                 });
                 let shown = |p: &PathBuf| if p.as_os_str().is_empty() {
-                    "nie wybrano".to_string()
+                    t("nie wybrano", "not selected").to_string()
                 } else {
                     p.display().to_string()
                 };
-                if ui.button("Wybierz .exe").clicked() {
+                if ui.button(t("Wybierz .exe", "Choose .exe")).clicked() {
                     if let Some(p) = rfd::FileDialog::new().add_filter("Windows", &["exe"]).pick_file() {
                         if c.name.trim().is_empty() {
                             c.name = p.file_stem().unwrap_or_default().to_string_lossy().into_owned();
@@ -289,14 +292,14 @@ impl App {
                             ui.selectable_value(&mut c.proton_path, path.clone(), name);
                         }
                     });
-                if ui.button("Inny folder…").clicked() {
+                if ui.button(t("Inny folder…", "Other folder…")).clicked() {
                     if let Some(p) = rfd::FileDialog::new().pick_folder() {
                         c.proton_path = p;
                     }
                 }
-                egui::CollapsingHeader::new("Pobierz nową paczkę").default_open(self.installed.is_empty()).show(ui, |ui| {
+                egui::CollapsingHeader::new(t("Pobierz nową paczkę", "Download a new build")).id_salt("download").default_open(self.installed.is_empty()).show(ui, |ui| {
                     if let Some((name, percent)) = &self.download {
-                        ui.label(format!("{name}: {percent}% (potem rozpakowywanie)"));
+                        ui.label(tf!("{name}: {percent}% (potem rozpakowywanie)", "{name}: {percent}% (then unpacking)"));
                         ui.add(egui::ProgressBar::new(f32::from(*percent) / 100.0));
                         return;
                     }
@@ -312,20 +315,20 @@ impl App {
                         Some(Err(e)) => { ui.colored_label(Color32::LIGHT_RED, e); }
                         None => {}
                     }
-                    refresh = !self.loading && ui.button("Odśwież listę").clicked();
+                    refresh = !self.loading && ui.button(t("Odśwież listę", "Refresh list")).clicked();
                 });
                 ui.separator();
-                if ui.button("Wybierz okładkę").clicked() {
+                if ui.button(t("Wybierz okładkę", "Choose cover")).clicked() {
                     let filter = ["png", "jpg", "jpeg", "webp"];
-                    if let Some(p) = rfd::FileDialog::new().add_filter("Obraz", &filter).pick_file() {
+                    if let Some(p) = rfd::FileDialog::new().add_filter(t("Obraz", "Image"), &filter).pick_file() {
                         form.cover = Some(p);
                     }
                 }
-                ui.weak(form.cover.as_ref().map_or("brak".to_string(), shown));
+                ui.weak(form.cover.as_ref().map_or(t("brak", "none").to_string(), shown));
                 ui.separator();
-                ui.checkbox(&mut c.sandbox, "Piaskownica (bubblewrap)");
-                ui.checkbox(&mut c.disable_network, "Odetnij sieć");
-                ui.checkbox(&mut c.dxvk, "DXVK (tylko Proton)");
+                ui.checkbox(&mut c.sandbox, t("Piaskownica (bubblewrap)", "Sandbox (bubblewrap)"));
+                ui.checkbox(&mut c.disable_network, t("Odetnij sieć", "Block network"));
+                ui.checkbox(&mut c.dxvk, t("DXVK (tylko Proton)", "DXVK (Proton only)"));
                 ui.checkbox(&mut c.mangohud, "MangoHud");
                 ui.checkbox(&mut c.gamemode, "GameMode");
                 if let Some(e) = &self.error {
@@ -334,9 +337,9 @@ impl App {
                 let ready = !c.name.trim().is_empty() && runners::is_runner(&c.proton_path)
                     && c.exe_path.is_file();
                 ui.horizontal(|ui| {
-                    create = ui.add_enabled(ready, egui::Button::new("Utwórz")).clicked();
-                    start = ui.add_enabled(ready, egui::Button::new("Utwórz i uruchom")).clicked();
-                    cancel = ui.button("Anuluj").clicked();
+                    create = ui.add_enabled(ready, egui::Button::new(t("Utwórz", "Create"))).clicked();
+                    start = ui.add_enabled(ready, egui::Button::new(t("Utwórz i uruchom", "Create and run"))).clicked();
+                    cancel = ui.button(t("Anuluj", "Cancel")).clicked();
                 });
                 });
             });
@@ -367,12 +370,12 @@ impl App {
     fn edit_window(&mut self, ctx: &egui::Context) {
         let Some(mut b) = self.editing.take() else { return };
         let (mut save, mut cancel) = (false, false);
-        egui::Window::new("Edytuj butelkę").collapsible(false).resizable(false)
+        egui::Window::new(t("Edytuj butelkę", "Edit bottle")).id("Edit bottle".into()).collapsible(false).resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
                 ui.set_width(440.0);
                 ui.strong(&b.config.name);
-                if ui.button("Zmień .exe").clicked() {
+                if ui.button(t("Zmień .exe", "Change .exe")).clicked() {
                     // Start w drive_c prefiksu (Proton: pfx/pfx, Wine: pfx/wine).
                     let start = ["pfx/drive_c", "wine/drive_c"].iter()
                         .map(|p| b.pfx().join(p))
@@ -387,16 +390,16 @@ impl App {
                     }
                 }
                 ui.weak(b.config.exe_path.display().to_string());
-                ui.label("Argumenty startowe");
+                ui.label(t("Argumenty startowe", "Launch arguments"));
                 ui.add(egui::TextEdit::singleline(&mut b.config.launch_args)
-                    .hint_text("np. --disable-gpu").desired_width(f32::INFINITY));
+                    .hint_text(t("np. --disable-gpu", "e.g. --disable-gpu")).desired_width(f32::INFINITY));
                 if let Some(e) = &self.error {
                     ui.colored_label(Color32::LIGHT_RED, e);
                 }
                 ui.horizontal(|ui| {
                     let ready = b.config.exe_path.is_file();
-                    save = ui.add_enabled(ready, egui::Button::new("Zapisz")).clicked();
-                    cancel = ui.button("Anuluj").clicked();
+                    save = ui.add_enabled(ready, egui::Button::new(t("Zapisz", "Save"))).clicked();
+                    cancel = ui.button(t("Anuluj", "Cancel")).clicked();
                 });
             });
         if save {
@@ -422,13 +425,13 @@ impl App {
     fn delete_window(&mut self, ctx: &egui::Context) {
         let Some(b) = self.to_delete.take() else { return };
         let (mut yes, mut no) = (false, false);
-        egui::Window::new("Usunąć butelkę?").collapsible(false).resizable(false)
+        egui::Window::new(t("Usunąć butelkę?", "Delete bottle?")).id("Delete bottle?".into()).collapsible(false).resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
             .show(ctx, |ui| {
-                ui.label(format!("„{}” zniknie razem z prefiksem i zapisami gry.", b.config.name));
+                ui.label(tf!("„{}” zniknie razem z prefiksem i zapisami gry.", "“{}” will be removed along with its prefix and saved games.", b.config.name));
                 ui.horizontal(|ui| {
-                    yes = ui.button("Usuń na zawsze").clicked();
-                    no = ui.button("Anuluj").clicked();
+                    yes = ui.button(t("Usuń na zawsze", "Delete forever")).clicked();
+                    no = ui.button(t("Anuluj", "Cancel")).clicked();
                 });
             });
         if yes {
@@ -462,11 +465,11 @@ impl eframe::App for App {
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
             if modal { ui.disable(); }
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.filter, None, "Wszystkie");
-                ui.selectable_value(&mut self.filter, Some(Category::Game), "Gry");
-                ui.selectable_value(&mut self.filter, Some(Category::App), "Programy");
+                ui.selectable_value(&mut self.filter, None, t("Wszystkie", "All"));
+                ui.selectable_value(&mut self.filter, Some(Category::Game), t("Gry", "Games"));
+                ui.selectable_value(&mut self.filter, Some(Category::App), t("Programy", "Apps"));
                 ui.separator();
-                if ui.button("+ Nowa butelka").clicked() {
+                if ui.button(t("+ Nowa butelka", "+ New bottle")).clicked() {
                     self.error = None;
                     self.installed = runners::installed();
                     let proton_path = self.installed.first().map(|r| r.1.clone()).unwrap_or_default();
@@ -478,6 +481,15 @@ impl eframe::App for App {
                         self.fetch_list(ui.ctx().clone());
                     }
                 }
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // układ od prawej: najpierw EN, potem PL
+                    for (label, polish) in [("EN", false), ("PL", true)] {
+                        if ui.selectable_label(i18n::polish() == polish, label).clicked() {
+                            i18n::set(polish);
+                            self.error = None;
+                        }
+                    }
+                });
             });
             if let Some(e) = &self.error {
                 ui.colored_label(Color32::LIGHT_RED, e);
@@ -491,7 +503,7 @@ impl eframe::App for App {
                 .filter(|b| self.filter.map_or(true, |f| b.config.category == f))
                 .cloned().collect();
             if visible.is_empty() {
-                ui.centered_and_justified(|ui| ui.label("Brak butelek w tej kategorii"));
+                ui.centered_and_justified(|ui| ui.label(t("Brak butelek w tej kategorii", "No bottles in this category")));
                 return;
             }
             let columns = ((ui.available_width() / (CARD_W + 12.0)) as usize).max(1);

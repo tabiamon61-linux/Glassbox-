@@ -1,4 +1,5 @@
 //! Wykrywanie i pobieranie GE-Proton oraz Wine.
+use crate::i18n::{t, tf};
 use sha2::{Digest, Sha256};
 use std::{fs, io::{self, Read, Write}, path::{Path, PathBuf}, time::Duration};
 
@@ -21,7 +22,7 @@ pub fn is_runner(path: &Path) -> bool {
 }
 
 fn runners_dir() -> io::Result<PathBuf> {
-    let base = dirs::data_dir().ok_or_else(|| io::Error::other("brak katalogu danych"))?;
+    let base = dirs::data_dir().ok_or_else(|| io::Error::other(t("brak katalogu danych", "no data directory")))?;
     let dir = base.join("moj-launcher/runners");
     fs::create_dir_all(&dir)?;
     Ok(dir)
@@ -49,7 +50,7 @@ pub fn installed() -> Vec<(String, PathBuf)> {
     found.sort_by(|a, b| b.0.cmp(&a.0));
     found.dedup_by(|a, b| a.1 == b.1);
     if is_runner(Path::new("/usr")) {
-        found.push(("Wine systemowe".into(), "/usr".into()));
+        found.push((t("Wine systemowe", "System Wine").into(), "/usr".into()));
     }
     found
 }
@@ -62,7 +63,7 @@ fn get(url: &str) -> Result<ureq::Response, String> {
         .get(url)
         .set("User-Agent", "moj-launcher")
         .call()
-        .map_err(|e| format!("Błąd sieci: {e}"))
+        .map_err(|e| tf!("Błąd sieci: {e}", "Network error: {e}"))
 }
 
 fn wanted(name: &str) -> bool {
@@ -148,7 +149,7 @@ fn install_in(package: &Package, root: &Path, work: &Path, progress: impl Fn(u8)
         }
     }
     if format!("{:x}", hash.finalize()) != package.sha256 {
-        return Err("Zła suma kontrolna, spróbuj pobrać ponownie".into());
+        return Err(t("Zła suma kontrolna, spróbuj pobrać ponownie", "Checksum mismatch, try downloading again").into());
     }
 
     let file = fs::File::open(&archive).map_err(io_err)?;
@@ -163,7 +164,7 @@ fn install_in(package: &Package, root: &Path, work: &Path, progress: impl Fn(u8)
         .filter_map(|e| e.ok())
         .map(|e| e.path())
         .find(|p| is_runner(p))
-        .ok_or("W archiwum nie ma Protona ani Wine")?;
+        .ok_or(t("W archiwum nie ma Protona ani Wine", "The archive contains neither Proton nor Wine"))?;
     let dest = root.join(&package.name);
     if !is_runner(&dest) {
         fs::rename(top, &dest).map_err(io_err)?;

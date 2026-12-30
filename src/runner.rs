@@ -1,4 +1,5 @@
 use crate::bottle::Bottle;
+use crate::i18n::{t, tf};
 use std::{env, ffi::OsString, fs, io::{self, Write}, os::unix::fs::PermissionsExt,
     path::{Path, PathBuf}, process::{Child, Command}};
 
@@ -47,13 +48,13 @@ pub fn launch(bottle: &Bottle) -> io::Result<Child> {
     let wine = !root.join("proton").is_file();
     let program = root.join(if wine { "bin/wine" } else { "proton" });
     if !program.is_file() {
-        return Err(io::Error::other("W wybranym folderze nie ma Protona ani Wine"));
+        return Err(io::Error::other(t("W wybranym folderze nie ma Protona ani Wine", "The selected folder contains neither Proton nor Wine")));
     }
     let exe = fs::canonicalize(&c.exe_path)
-        .map_err(|e| io::Error::other(format!("Plik .exe: {e}")))?;
+        .map_err(|e| io::Error::other(tf!("Plik .exe: {e}", ".exe file: {e}")))?;
     let proton_dir = root.as_path();
-    let exe_dir = exe.parent().ok_or_else(|| io::Error::other("zła ścieżka exe"))?;
-    let home = dirs::home_dir().ok_or_else(|| io::Error::other("brak HOME"))?;
+    let exe_dir = exe.parent().ok_or_else(|| io::Error::other(t("zła ścieżka exe", "invalid exe path")))?;
+    let home = dirs::home_dir().ok_or_else(|| io::Error::other(t("brak HOME", "HOME is not set")))?;
 
     // Proton sam tworzy w compatdata podkatalog pfx/ oraz pliki blokad.
     // Compatdata = <butelka>/pfx, więc jedyny zapisywalny katalog to pfx.
@@ -89,7 +90,7 @@ pub fn launch(bottle: &Bottle) -> io::Result<Child> {
     // Bez bwrap nie uruchamiamy po cichu bez izolacji.
     if (c.sandbox || c.disable_network) && !available("bwrap") {
         return Err(io::Error::other(
-            "Brak bwrap: zainstaluj pakiet bubblewrap albo wyłącz sandbox i odcięcie sieci",
+            t("Brak bwrap: zainstaluj pakiet bubblewrap albo wyłącz sandbox i odcięcie sieci", "bwrap is missing: install bubblewrap or turn off the sandbox and network blocking"),
         ));
     }
     // Dodatki są opcjonalne: brakujące pomijamy i zapisujemy to w logu.
@@ -110,12 +111,13 @@ pub fn launch(bottle: &Bottle) -> io::Result<Child> {
         // Blokujemy tylko katalogi, które ZAWIERAJĄ HOME lub XDG_RUNTIME_DIR
         // (np. /, /home, /run). Podkatalogi domu są dozwolone.
         let runtime_dir = env::var_os("XDG_RUNTIME_DIR").and_then(|p| fs::canonicalize(p).ok());
-        for (what, dir) in [(".exe", exe_dir), ("Protona", proton_dir)] {
+        for (what, dir) in [(".exe", exe_dir), ("Proton", proton_dir)] {
             let too_wide = real_home.starts_with(dir)
                 || runtime_dir.as_ref().is_some_and(|r| r.starts_with(dir));
             if too_wide {
-                return Err(io::Error::other(format!(
+                return Err(io::Error::other(tf!(
                     "Folder {what} ({}) jest zbyt szeroki dla sandboxa, użyj podfolderu",
+                    "The {what} folder ({}) is too broad for the sandbox, use a subfolder",
                     dir.display()
                 )));
             }
@@ -191,12 +193,13 @@ pub fn launch(bottle: &Bottle) -> io::Result<Child> {
     argv.extend(split_args(&c.launch_args).into_iter().map(OsString::from));
 
     let mut log = fs::File::create(bottle.dir.join("launcher.log"))?;
-    writeln!(log, "[launcher] sandbox: {}, sieć: {}",
-        if c.sandbox { "tak" } else { "nie" },
-        if c.disable_network { "odcięta" } else { "dostępna" })?;
+    writeln!(log, "[launcher] sandbox: {}, {}: {}",
+        if c.sandbox { t("tak", "yes") } else { t("nie", "no") },
+        t("sieć", "network"),
+        if c.disable_network { t("odcięta", "blocked") } else { t("dostępna", "available") })?;
     for (wanted, found, tool) in [(c.gamemode, gamemode, "gamemoderun"), (c.mangohud, mangohud, "mangohud")] {
         if wanted && !found {
-            writeln!(log, "[launcher] brak {tool}, pomijam")?;
+            writeln!(log, "{}", tf!("[launcher] brak {tool}, pomijam", "[launcher] {tool} not found, skipping"))?;
         }
     }
     Command::new(&argv[0])

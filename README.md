@@ -8,7 +8,7 @@ Run Windows `.exe` games and programs on Linux, each in its own bottle, optional
 
 Glassbox itself is small: about 8 MB to download and about 94 MB of RAM. Proton/Wine and your Windows programs use extra disk space and memory.
 
-*Note: the interface is currently in Polish.*
+The interface is available in **English and Polish**: switch with **EN / PL** in the top-right corner.
 
 ## Download & Run
 
@@ -16,7 +16,7 @@ Glassbox itself is small: about 8 MB to download and about 94 MB of RAM. Proton/
 2. Right-click the file → **Properties** → **Allow executing file as program** (or run `chmod +x Glassbox*.AppImage`).
 3. Double-click it.
 
-Then click **+ Nowa butelka** (New bottle), pick your `.exe`, choose or download Proton/Wine, and click **Utwórz i uruchom** (Create and run).
+Then click **+ New bottle**, pick your `.exe`, choose or download Proton/Wine, and click **Create and run**.
 
 ## Features
 
